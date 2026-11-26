@@ -24,7 +24,7 @@ A modern Windows desktop YouTube client built with **WinUI 3** and a **Rust** ba
 
 If you enjoy following FluentTube's development and want to support the developer toward a **Claude Pro** plan, you can contribute via the link below:
 
-* **Ko-fi:** <https://ko-fi.com/your-link>
+* **Ko-fi:** <https://ko-fi.com/j4ked3v>
 
 ## Development Notes & Credits
 
