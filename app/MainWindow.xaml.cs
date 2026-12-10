@@ -57,8 +57,10 @@ public sealed partial class MainWindow : Window
             catch (Exception ex) { Log.Write("Onboarding finish: " + ex.Message); }
             Rail.SelectedIndex = 0; // first content load happens only now, with the chosen settings
         };
-        if (!AppSettings.Current.FirstRunDone) EnterOnboarding();
-        else Rail.SelectedIndex = 0;
+        // Every launch starts at the setup screens (with the saved choices pre-selected);
+        // Home and its searches load only after the setup is finished. The previous
+        // FirstRunDone gate skipped setup after the first run, which is not wanted.
+        EnterOnboarding();
     }
 
     public void Navigate(Type page, object? param = null) => ContentFrame.Navigate(page, param);
