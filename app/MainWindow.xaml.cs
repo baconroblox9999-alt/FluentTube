@@ -18,6 +18,10 @@ public sealed partial class MainWindow : Window
     Type? _lastType;
     object? _lastParam;
 
+    /// <summary>True while the full-screen first-run setup is showing. No feed, search or
+    /// playback may start behind it; Home loads only after the setup finishes.</summary>
+    public bool OnboardingActive { get; private set; }
+
     public MainWindow()
     {
         Instance = this;
@@ -44,14 +48,17 @@ public sealed partial class MainWindow : Window
         Closed += (_, _) => PlayerVisible = null;
         try { AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "FluentTube.ico")); } catch { }
         if (Content is FrameworkElement root) root.Loaded += (_, _) => ApplyChromeLanguage();
-        Rail.SelectedIndex = 0;
 
-        Onboarding.Finished += () =>
+        Onboarding.Finished += async () =>
         {
             SetOnboarding(false);
-            _ = ReloadLanguageAsync(); // the setup language now applies to the whole app
+            Log.Write("Onboarding finished; applying setup language/location, then loading Home");
+            try { await ReloadLanguageAsync(); } // the setup language now applies to the whole app
+            catch (Exception ex) { Log.Write("Onboarding finish: " + ex.Message); }
+            Rail.SelectedIndex = 0; // first content load happens only now, with the chosen settings
         };
-        if (!AppSettings.Current.FirstRunDone) SetOnboarding(true);
+        if (!AppSettings.Current.FirstRunDone) EnterOnboarding();
+        else Rail.SelectedIndex = 0;
     }
 
     public void Navigate(Type page, object? param = null) => ContentFrame.Navigate(page, param);
@@ -65,14 +72,33 @@ public sealed partial class MainWindow : Window
         ApplyTheme();
         ApplyChromeLanguage();
         Onboarding.Restart();
-        SetOnboarding(true);
         _ = YtCore.SetLocaleAsync(AppSettings.Current.Language, AppSettings.Current.Country); // clear language and location
+        EnterOnboarding();
+    }
+
+    /// <summary>
+    /// Enter the full-screen setup with a completely blank slate behind it: the search box
+    /// and its suggestions are cleared, the back stack and last-page memory are dropped, and
+    /// the current page is left (stopping any playback and closing its feeds) without loading
+    /// a new one. Nothing searches or plays while the setup is up; Home loads when it finishes.
+    /// </summary>
+    void EnterOnboarding()
+    {
+        SearchBox.Text = "";
+        SearchBox.ItemsSource = null;
+        ContentFrame.Navigate(typeof(PlaceholderPage), "");
+        ContentFrame.BackStack.Clear();
+        _lastType = null;
+        _lastParam = null;
+        BackBtn.Visibility = Visibility.Collapsed;
         Rail.SelectedIndex = -1;
-        Rail.SelectedIndex = 0; // the page behind the setup is Home again
+        SetOnboarding(true);
+        Log.Write("Onboarding entered: search cleared, content load deferred until setup finishes");
     }
 
     void SetOnboarding(bool on)
     {
+        OnboardingActive = on;
         Onboarding.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
         TitleSearch.Visibility = TitleActions.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
         if (!on) DispatcherQueue.TryEnqueue(UpdatePassthrough);
@@ -170,7 +196,7 @@ public sealed partial class MainWindow : Window
     // A video that is playing is left alone; everything else is rebuilt with the new language/location.
     void RefreshPage()
     {
-        if (_lastType == null || _lastType == typeof(WatchPage)) return;
+        if (OnboardingActive || _lastType == null || _lastType == typeof(WatchPage)) return;
         ContentFrame.Navigate(_lastType, _lastParam);
         if (ContentFrame.BackStack.Count > 0) ContentFrame.BackStack.RemoveAt(ContentFrame.BackStack.Count - 1);
         // The page was rebuilt in place, so there is nothing to go back to: keep the back button in sync.

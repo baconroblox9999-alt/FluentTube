@@ -45,6 +45,7 @@ public sealed partial class HomePage : Page
 
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
+        if (MainWindow.Instance?.OnboardingActive == true) return; // setup is up: load nothing behind it
         Feed.ItemClicked += Nav.Open;
         if (e.Parameter is string q && q.Length > 0)
             await Feed.LoadAsync(() => YtCore.SearchFeedAsync(q, false)); // videos, channels, playlists
