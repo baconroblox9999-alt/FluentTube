@@ -557,7 +557,19 @@ pub fn search_feed(query: &str, videos_only: bool) -> Result<Value, String> {
 /// Channel header ("meta") plus its Videos tab as a feed.
 pub fn channel(id: &str) -> Result<Value, String> {
     let id = id.to_owned();
-    let mut ch = block(async move { yq().channel_videos(id).await })?;
+    let mut ch = block({
+        let id = id.clone();
+        async move { yq().channel_videos(id).await }
+    })?;
+    // The videos-tab header count is unreliable: RustyPipe's PageHeader parsing can pick
+    // the *video* count text ("1.2K videos") as the subscriber text (HK15 showed 1.2K
+    // subscribers instead of 856K). The About tab of the same InnerTube browse API carries
+    // the correct count, so prefer it and keep the header value only as a fallback.
+    if let Ok(info) = block(async move { yq().channel_info(id).await }) {
+        if let Some(n) = info["subscriber_count"].as_u64().filter(|n| *n > 0) {
+            ch["subscriber_count"] = json!(n);
+        }
+    }
     let content = match ch.as_object_mut().and_then(|o| o.remove("content")) {
         Some(c) => c,
         None => {
