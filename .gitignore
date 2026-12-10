@@ -1,0 +1,11 @@
+target/
+app/bin/
+app/obj/
+dist/
+publish-single/
+.vs/
+*.user
+rustypipe_cache.json
+bg_snapshot.bin
+cookies.txt
+*.log

@@ -36,6 +36,24 @@ FluentTube is an independent third-party client project and is not affiliated wi
 
 ---
 
+## System Requirements
+
+* **Windows 11 21H2 (build 22000) or newer, 64-bit (x64) only** — Windows 11 gives the full WinUI 3 experience (Mica materials, rounded corners, modern shell integration) this app is built for.
+* The download is a **portable single `.exe`** (`FluentTube-<version>-win-x64-portable.exe`): no installer, no runtime prerequisites. Just run it. Settings, cookies and caches live in `%LOCALAPPDATA%\FluentTube`.
+* Optional: `yt-dlp` in `PATH` enables the yt-dlp based account feeds (recommendations, subscriptions) and the fallback video info path.
+
+## Building from Source
+
+```powershell
+# Rust core (produces target\release\ytcore.dll)
+cargo build --release
+
+# App (WinUI 3, x64)
+dotnet run -c Release -p:Platform=x64
+```
+
+`libmpv-2.dll` is expected at `..\libmpv\libmpv-2.dll` relative to this repo root (next to the folder the repo is cloned into); the project file copies it — and `ytcore.dll` — next to the exe automatically. The portable single-file build is produced by `.\build-portable.ps1`.
+
 ## GitHub Repository Description (Short)
 
 Copy this short summary into the GitHub repository **About / Description** field (separate from the main README):

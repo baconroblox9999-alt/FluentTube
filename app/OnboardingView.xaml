@@ -1,0 +1,107 @@
+<UserControl x:Class="YtClient.OnboardingView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:tk="using:CommunityToolkit.WinUI.Controls">
+  <Grid Background="{ThemeResource SolidBackgroundFillColorBaseBrush}">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="*" />
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+
+    <!-- Page 1: welcome -->
+    <Grid x:Name="Page1" Padding="64,0">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="*" />
+      </Grid.ColumnDefinitions>
+      <StackPanel VerticalAlignment="Center" HorizontalAlignment="Left" Spacing="16" MaxWidth="460">
+        <TextBlock Text="Welcome to FluentTube" FontSize="40" FontWeight="SemiBold" TextWrapping="Wrap" />
+        <TextBlock Text="Let's set up a few things" FontSize="20" Opacity="0.8" TextWrapping="Wrap" />
+        <Button Content="Get started" Style="{StaticResource AccentButtonStyle}" Padding="40,6" Margin="0,12,0,0" Click="GetStarted_Click" />
+      </StackPanel>
+      <Border Grid.Column="1" Width="380" Height="380" CornerRadius="24" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <Border.Background>
+          <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#202026" Offset="0" />
+            <GradientStop Color="#3A1014" Offset="1" />
+          </LinearGradientBrush>
+        </Border.Background>
+        <FontIcon Glyph="&#xE714;" FontSize="180" Foreground="#E5322D" />
+      </Border>
+    </Grid>
+
+    <!-- Page 2: customize -->
+    <Grid x:Name="Page2" Padding="64,0" Visibility="Collapsed">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="1.2*" />
+      </Grid.ColumnDefinitions>
+      <StackPanel VerticalAlignment="Center" HorizontalAlignment="Left" Spacing="16" MaxWidth="440">
+        <TextBlock Text="Let's customize your experience" FontSize="36" FontWeight="SemiBold" TextWrapping="Wrap" />
+        <TextBlock Text="Choose how FluentTube looks and where it should look for videos. You can always change this in Settings."
+                   FontSize="16" Opacity="0.8" TextWrapping="Wrap" />
+      </StackPanel>
+      <ScrollViewer Grid.Column="1" VerticalAlignment="Center" MaxHeight="520">
+        <StackPanel Spacing="6" Padding="0,0,12,0">
+          <tk:SettingsCard Header="Theme" Description="Light, dark, or follow Windows">
+            <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE790;" /></tk:SettingsCard.HeaderIcon>
+            <ComboBox x:Name="ThemeBox" Width="190" SelectionChanged="Theme_Changed">
+              <ComboBoxItem Content="Use system setting" Tag="Default" />
+              <ComboBoxItem Content="Light" Tag="Light" />
+              <ComboBoxItem Content="Dark" Tag="Dark" />
+            </ComboBox>
+          </tk:SettingsCard>
+          <tk:SettingsCard Header="Location" Description="None lets YouTube decide">
+            <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE774;" /></tk:SettingsCard.HeaderIcon>
+            <ComboBox x:Name="CountryBox" Width="190" DisplayMemberPath="Name" SelectionChanged="Country_Changed" />
+          </tk:SettingsCard>
+          <tk:SettingsCard Header="Language" Description="The language you want to use">
+            <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE8D2;" /></tk:SettingsCard.HeaderIcon>
+            <ComboBox x:Name="LangBox" Width="190" DisplayMemberPath="Name" SelectionChanged="Lang_Changed" />
+          </tk:SettingsCard>
+          <tk:SettingsCard Header="Google account" Description="See your subscriptions, playlists and notifications">
+            <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE77B;" /></tk:SettingsCard.HeaderIcon>
+            <Button x:Name="GoogleBtn" Content="Sign in with your Google Account" Click="SignIn_Click" />
+          </tk:SettingsCard>
+        </StackPanel>
+      </ScrollViewer>
+    </Grid>
+
+    <!-- Page 3: all set -->
+    <Grid x:Name="Page3" Padding="64,0" Visibility="Collapsed">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="*" />
+      </Grid.ColumnDefinitions>
+      <StackPanel VerticalAlignment="Center" HorizontalAlignment="Left" Spacing="16" MaxWidth="460">
+        <TextBlock x:Name="FinishTitle" FontSize="40" FontWeight="SemiBold" TextWrapping="Wrap" />
+        <TextBlock x:Name="FinishBody" FontSize="16" Opacity="0.85" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+        <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,12,0,0">
+          <Button x:Name="StartBtn" Style="{StaticResource AccentButtonStyle}" Padding="28,6" Click="Start_Click" />
+          <Button x:Name="KoFiBtn" Padding="20,6" Click="KoFi_Click" Visibility="Collapsed" />
+        </StackPanel>
+      </StackPanel>
+      <Border Grid.Column="1" Width="380" Height="380" CornerRadius="24" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <Border.Background>
+          <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#0F2A44" Offset="0" />
+            <GradientStop Color="#0A63D8" Offset="1" />
+          </LinearGradientBrush>
+        </Border.Background>
+        <FontIcon Glyph="&#xE73E;" FontSize="170" Foreground="White" />
+      </Border>
+    </Grid>
+
+    <!-- Bottom bar: home + avatar | back + next -->
+    <Grid Grid.Row="1" Padding="16,0,16,16">
+      <StackPanel Orientation="Horizontal" Spacing="12">
+        <Button Width="40" Height="36" Padding="0" Click="Home_Click"><FontIcon Glyph="&#xE80F;" FontSize="16" /></Button>
+        <PersonPicture Width="28" Height="28" />
+      </StackPanel>
+      <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+        <Button x:Name="BackBtn" Width="40" Height="36" Padding="0" Click="Back_Click"><FontIcon Glyph="&#xE76B;" FontSize="14" /></Button>
+        <Button x:Name="NextBtn" Width="40" Height="36" Padding="0" Click="Next_Click"><FontIcon Glyph="&#xE76C;" FontSize="14" /></Button>
+      </StackPanel>
+    </Grid>
+  </Grid>
+</UserControl>

@@ -1,0 +1,38 @@
+<UserControl x:Class="YtClient.FeedGrid"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:YtClient">
+  <Grid>
+    <ScrollViewer x:Name="Scroll" ViewChanged="Scroll_ViewChanged">
+      <!-- MinWidth: before the first arrange the repeater can be measured at width 0, and
+           UniformGridLayout then computes 0 columns and divides by it (0xc0000094 in
+           Microsoft.UI.Xaml.Controls). 308 = MinItemWidth(296) + MinColumnSpacing(12). -->
+      <ItemsRepeater x:Name="Repeater" ItemsSource="{x:Bind Items}" Margin="24,16,8,24" MinWidth="308">
+        <ItemsRepeater.Layout>
+          <UniformGridLayout MinItemWidth="296" MinRowSpacing="16" MinColumnSpacing="12" />
+        </ItemsRepeater.Layout>
+        <ItemsRepeater.ItemTemplate>
+          <DataTemplate x:DataType="local:FeedItem">
+            <StackPanel Width="296" Spacing="6" Background="Transparent">
+              <!-- Image controls, not Rectangle/Ellipse + ImageBrush: a brush with
+                   Stretch=UniformToFill divides by the source size, which is 0 until the
+                   BitmapImage has decoded. That crashed the app (0xc0000094 in
+                   Microsoft.UI.Xaml.Controls) as soon as the first feed was realized.
+                   Grid.CornerRadius gives the same rounded/clipped look safely. -->
+              <Grid Height="166" CornerRadius="10">
+                <Image Source="{x:Bind Image}" Stretch="UniformToFill" Visibility="{x:Bind VideoVis}" />
+                <Grid Width="130" Height="130" HorizontalAlignment="Center" CornerRadius="65" Visibility="{x:Bind ChannelVis}">
+                  <Image Source="{x:Bind Image}" Stretch="UniformToFill" />
+                </Grid>
+              </Grid>
+              <TextBlock Text="{x:Bind Title}" MaxLines="2" TextWrapping="Wrap" FontWeight="SemiBold" />
+              <TextBlock Text="{x:Bind Subtitle}" Visibility="{x:Bind SubtitleVis}" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+              <TextBlock Text="{x:Bind Meta}" Visibility="{x:Bind MetaVis}" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            </StackPanel>
+          </DataTemplate>
+        </ItemsRepeater.ItemTemplate>
+      </ItemsRepeater>
+    </ScrollViewer>
+    <TextBlock x:Name="Msg" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="600" Opacity="0.7" />
+  </Grid>
+</UserControl>

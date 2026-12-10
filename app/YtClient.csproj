@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+    <RootNamespace>YtClient</RootNamespace>
+    <AssemblyName>FluentTube</AssemblyName>
+    <Product>FluentTube</Product>
+    <Version>0.2.0</Version>
+    <ApplicationIcon>Assets\FluentTube.ico</ApplicationIcon>
+    <Platforms>x64</Platforms>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <UseWinUI>true</UseWinUI>
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <SelfContained>true</SelfContained>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.*" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.*" />
+    <PackageReference Include="CommunityToolkit.WinUI.Controls.SettingsControls" Version="8.*" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Rust core and libmpv are copied next to the exe. Expected layout:
+         D:\dev\yt-client\target\release\ytcore.dll   and   D:\dev\libmpv\libmpv-2.dll -->
+    <None Include="..\target\release\ytcore.dll" Link="ytcore.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="Exists('..\target\release\ytcore.dll')" />
+    <None Include="..\..\libmpv\libmpv-2.dll" Link="libmpv-2.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="Exists('..\..\libmpv\libmpv-2.dll')" />
+    <Content Include="Assets\lang\*.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- Also embedded so Loc.Load still finds translations in the single-file portable build,
+         where the JSON files are bundled instead of sitting next to the exe. -->
+    <EmbeddedResource Include="Assets\lang\*.json" />
+    <Content Include="Assets\FluentTube.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
