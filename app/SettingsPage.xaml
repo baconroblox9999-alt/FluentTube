@@ -3,12 +3,8 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:tk="using:CommunityToolkit.WinUI.Controls">
   <ScrollViewer>
-    <!-- Left-aligned column, at most 1000 wide: no big empty band beside the cards -->
-    <Grid>
-      <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="*" MaxWidth="1000" />
-        <ColumnDefinition Width="*" />
-      </Grid.ColumnDefinitions>
+    <!-- Cards stretch across the full width of the page. (A previous two-column
+         grid split the width in half, leaving a dead band beside the cards.) -->
     <StackPanel Padding="24,24,24,36" Spacing="4">
       <TextBlock Text="Settings" Style="{StaticResource TitleTextBlockStyle}" Margin="0,0,0,16" />
 
@@ -74,7 +70,7 @@
       </tk:SettingsExpander>
 
       <TextBlock Text="About" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="1,16,0,4" />
-      <tk:SettingsExpander Header="FluentTube" Description="Version 0.2.0">
+      <tk:SettingsExpander x:Name="AboutExpander" Header="FluentTube">
         <tk:SettingsExpander.HeaderIcon><FontIcon Glyph="&#xE946;" /></tk:SettingsExpander.HeaderIcon>
         <tk:SettingsExpander.Items>
           <tk:SettingsCard Header="License" Description="GPL-3.0-or-later" />
@@ -88,6 +84,5 @@
         <Button Content="Reset" Click="Reset_Click" />
       </tk:SettingsCard>
     </StackPanel>
-    </Grid>
   </ScrollViewer>
 </Page>

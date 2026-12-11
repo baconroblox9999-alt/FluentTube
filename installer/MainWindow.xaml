@@ -1,0 +1,35 @@
+<Window x:Class="FluentTubeInstaller.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="FluentTube Setup">
+    <Window.SystemBackdrop>
+        <MicaBackdrop />
+    </Window.SystemBackdrop>
+    <Grid Padding="28">
+        <StackPanel Spacing="14">
+            <StackPanel Orientation="Horizontal" Spacing="14">
+                <Image Source="Assets/FluentTube.ico" Width="48" Height="48" />
+                <StackPanel VerticalAlignment="Center" Spacing="2">
+                    <TextBlock x:Name="TitleText" Text="Install FluentTube" FontSize="22" FontWeight="SemiBold" />
+                    <TextBlock x:Name="VersionText" Opacity="0.7" />
+                </StackPanel>
+            </StackPanel>
+
+            <TextBlock x:Name="DestText" TextWrapping="Wrap" Opacity="0.9" />
+
+            <StackPanel x:Name="OptionsPanel" Spacing="4">
+                <CheckBox x:Name="DesktopBox" Content="Create a desktop shortcut" IsChecked="True" />
+                <CheckBox x:Name="LaunchBox" Content="Launch FluentTube when finished" IsChecked="True" />
+            </StackPanel>
+
+            <ProgressBar x:Name="Progress" Visibility="Collapsed" IsIndeterminate="True" />
+            <TextBlock x:Name="StatusText" TextWrapping="Wrap" Opacity="0.8" />
+
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
+                <Button x:Name="CancelBtn" Content="Cancel" Click="Cancel_Click" />
+                <Button x:Name="PrimaryBtn" Content="Install" Click="Primary_Click"
+                        Style="{StaticResource AccentButtonStyle}" />
+            </StackPanel>
+        </StackPanel>
+    </Grid>
+</Window>

@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+    <RootNamespace>FluentTubeInstaller</RootNamespace>
+    <AssemblyName>FluentTube-Setup</AssemblyName>
+    <Product>FluentTube Setup</Product>
+    <Version>0.2.2</Version>
+    <ApplicationIcon>Assets\FluentTube.ico</ApplicationIcon>
+    <Platforms>x64</Platforms>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <UseWinUI>true</UseWinUI>
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <SelfContained>true</SelfContained>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.*" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.*" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The portable app build is the payload: publish the main app first
+         (dotnet publish ../app ... -o ../publish-single), then build this project.
+         The payload keeps the exact name FluentTube.exe because WinUI resolves the
+         .pri resource file by exe file name. -->
+    <EmbeddedResource Include="..\publish-single\FluentTube.exe" Condition="Exists('..\publish-single\FluentTube.exe')" />
+    <Content Include="Assets\FluentTube.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
