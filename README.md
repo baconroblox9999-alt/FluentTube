@@ -18,7 +18,16 @@ A modern Windows desktop YouTube client built with **WinUI 3** and a **Rust** ba
 
 ## Downloads & Release Status
 
-* **Experimental / Development Release:** Distributed as a portable build via **GitHub Releases** for early testing. Because this is an active development build, **issues and bugs may occur during use**—please report any problems you run into.
+* **Experimental / Development Release:** Distributed via **GitHub Releases** for early testing. Because this is an active development build, **issues and bugs may occur during use**—please report any problems you run into.
+
+Each release offers **two downloads — pick one**:
+
+| File | What it is | Best for |
+| ---- | ---------- | -------- |
+| **`FluentTube-Setup.exe`** | **Installer (recommended)** — a WinUI 3 setup wizard that installs per-user into `%LOCALAPPDATA%\Programs\FluentTube` (no admin rights needed), creates a Start Menu shortcut (desktop shortcut optional), registers a proper uninstall entry in Windows Settings, and supports silent operation: `--silent-install` and `--uninstall --quiet` | Most users |
+| **`FluentTube.exe`** | **Portable build** — a single self-contained `.exe` with nothing to install: download it, put it in its own folder, and run it | Quick try-out, USB sticks, keeping everything in one folder |
+
+> ⚠️ **Keep both files' names exactly as downloaded.** WinUI locates each app's resource file (`.pri`) by the exe file name, so renaming either download breaks startup with a XAML parse error. Both builds are currently **unsigned**, so Windows SmartScreen may warn on first run — click *More info → Run anyway*.
 
 ## Support the Developer
 
@@ -39,7 +48,7 @@ FluentTube is an independent third-party client project and is not affiliated wi
 ## System Requirements
 
 * **Windows 11 21H2 (build 22000) or newer, 64-bit (x64) only** — Windows 11 gives the full WinUI 3 experience (Mica materials, rounded corners, modern shell integration) this app is built for.
-* The download is a **portable single `.exe`** (`FluentTube.exe`): no installer, no runtime prerequisites. Just run it. Settings, cookies and caches live in `%LOCALAPPDATA%\FluentTube`. **Keep the file named `FluentTube.exe`** — WinUI locates its resource file (`.pri`) by the exe name, so renaming the download breaks startup with a XAML parse error. Put it in its own folder (e.g. `FluentTube\FluentTube.exe`).
+* Two downloads per release — the **Setup installer** (`FluentTube-Setup.exe`, recommended) or the **portable single exe** (`FluentTube.exe`) — both fully self-contained, no runtime prerequisites. Either way, settings, cookies and caches live in `%LOCALAPPDATA%\FluentTube`; uninstalling never deletes them. **Keep the exe file names exactly as downloaded** (see the warning under *Downloads* above).
 * Optional: `yt-dlp` in `PATH` enables the yt-dlp based account feeds (recommendations, subscriptions) and the fallback video info path.
 
 ## Building from Source
@@ -52,7 +61,7 @@ cargo build --release
 dotnet run -c Release -p:Platform=x64
 ```
 
-`libmpv-2.dll` is expected at `..\libmpv\libmpv-2.dll` relative to this repo root (next to the folder the repo is cloned into); the project file copies it — and `ytcore.dll` — next to the exe automatically. The portable single-file build is produced by `.\build-portable.ps1`.
+`libmpv-2.dll` is expected at `..\libmpv\libmpv-2.dll` relative to this repo root (next to the folder the repo is cloned into); the project file copies it — and `ytcore.dll` — next to the exe automatically. The portable single-file build is produced by `app\build-portable.ps1`. The installer under `installer/` embeds that portable build as its payload: publish the app first (e.g. to `publish-single\`), then publish `installer\FluentTubeInstaller.csproj`.
 
 ## GitHub Repository Description (Short)
 
