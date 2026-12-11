@@ -23,7 +23,7 @@ AI-assisted contributions ("vibecoding") are completely welcome, provided the su
 ### Architecture Rules (Strict)
 1. **Keep Core Logic in Rust (`ytcore`):** All YouTube API parsing, stream extraction, SponsorBlock filtering, authentication/cookie handling, and download logic **must** live inside the Rust backend (`ytcore`). Do not put network scraping or stream resolution logic in C#.
 2. **Keep C# / WinUI 3 Focused on UI:** The WinUI 3 layer should only handle UI rendering, state binding, navigation, and calling into `ytcore` / `libmpv`.
-3. **Preserve Portable Packaging:** Do not break the single-file portable build (`.\build-portable.ps1`) or alter `.pri` resource resolution behavior. Keep `libmpv-2.dll` and `ytcore.dll` copy rules intact.
+3. **Preserve Portable Packaging:** Do not break the single-file portable build (`app\build-portable.ps1`) or alter `.pri` resource resolution behavior. Keep `libmpv-2.dll` and `ytcore.dll` copy rules intact.
 4. **No Unsolicited `README.md` Edits:** Please do not modify `README.md` or release notes unless your PR specifically addresses documentation.
 
 ### Before Opening a PR
