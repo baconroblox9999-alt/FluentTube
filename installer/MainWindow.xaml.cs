@@ -1,6 +1,7 @@
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.Graphics;
 
 namespace FluentTubeInstaller;
@@ -14,29 +15,57 @@ public sealed partial class MainWindow : Window
     {
         InitializeComponent();
         Title = App.UninstallMode ? "Uninstall FluentTube" : "FluentTube Setup";
-        AppWindow.Resize(new SizeInt32(540, 360));
+        // Blend the caption buttons into the WinUI content (no white band at the
+        // top), and lock the window size: no maximize, no manual resizing — like a
+        // Microsoft Store / MSIX install dialog.
+        ExtendsContentIntoTitleBar = true;
+        SetTitleBar(TitleBarGrid);
+        if (AppWindow.Presenter is OverlappedPresenter presenter)
+        {
+            presenter.IsResizable = false;
+            presenter.IsMaximizable = false;
+        }
+        AppWindow.Resize(new SizeInt32(660, 450));
         AppWindow.Move(new PointInt32(
             (AppWindow.Position.X + 100), (AppWindow.Position.Y + 60)));
-        try { AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "FluentTube.ico")); } catch { }
+        try { AppWindow.SetIcon(ExtractEmbedded("FluentTubeInstaller.Assets.FluentTube.ico", "FluentTube-Setup.ico")); } catch { }
+        try
+        {
+            LogoImg.Source = new BitmapImage(new Uri(
+                ExtractEmbedded("FluentTubeInstaller.Assets.Logo.png", "FluentTube-Setup-Logo.png")));
+        }
+        catch { }
 
-        VersionText.Text = $"Version {InstallerCore.Version}";
+        VersionText.Text = $"Version: {InstallerCore.Version}";
         if (App.UninstallMode)
         {
-            TitleText.Text = "Uninstall FluentTube";
-            DestText.Text = $"This removes FluentTube from {InstallerCore.InstallDir}, including its shortcuts. " +
+            TitleText.Text = "Uninstall FluentTube?";
+            BulletsPanel.Visibility = Visibility.Collapsed;
+            UninstallInfo.Visibility = Visibility.Visible;
+            UninstallInfo.Text = $"This removes FluentTube from {InstallerCore.InstallDir}, including its shortcuts. " +
                             "Your settings and sign-in stay in %LOCALAPPDATA%\\FluentTube.";
-            OptionsPanel.Visibility = Visibility.Collapsed;
+            LaunchBox.Visibility = Visibility.Collapsed;
             PrimaryBtn.Content = "Uninstall";
             CancelBtn.Content = "Keep";
             if (App.Quiet) _ = DispatcherQueue.TryEnqueue(async () => await RunUninstallAsync());
         }
         else
         {
-            TitleText.Text = "Install FluentTube";
-            DestText.Text = $"FluentTube will be installed into {InstallerCore.InstallDir}. " +
-                            "No administrator rights are needed.";
+            TitleText.Text = "Install FluentTube?";
             if (App.SilentInstall) _ = DispatcherQueue.TryEnqueue(async () => await RunInstallAsync(silent: true));
         }
+    }
+
+    /// <summary>Writes an embedded resource out to a temp file (the distributed
+    /// Setup.exe is a single file, so no loose Assets folder sits next to it).</summary>
+    static string ExtractEmbedded(string resourceName, string fileName)
+    {
+        var path = Path.Combine(Path.GetTempPath(), fileName);
+        using var src = typeof(MainWindow).Assembly.GetManifestResourceStream(resourceName);
+        if (src == null) return path;
+        using var dst = File.Create(path);
+        src.CopyTo(dst);
+        return path;
     }
 
     void SetBusy(bool busy, string? status = null)
@@ -54,16 +83,19 @@ public sealed partial class MainWindow : Window
         SetBusy(true, "Installing...");
         try
         {
+            // The core's step logs ("Copying file ...") stay out of the UI: the
+            // dialog just says "Installing..." like a Store/MSIX install.
             await InstallerCore.InstallAsync(
-                DesktopBox.IsChecked == true,
+                false,
                 !silent && LaunchBox.IsChecked == true,
-                log => StatusText.Text = log);
+                _ => { });
             _done = true;
             if (silent)
             {
                 Environment.Exit(0);
                 return;
             }
+            TitleText.Text = "FluentTube installed";
             StatusText.Text = "FluentTube has been installed.";
             PrimaryBtn.Content = "Finish";
             CancelBtn.Visibility = Visibility.Collapsed;
@@ -86,6 +118,7 @@ public sealed partial class MainWindow : Window
             Environment.Exit(0);
             return;
         }
+        TitleText.Text = "FluentTube uninstalled";
         StatusText.Text = "FluentTube has been uninstalled.";
         PrimaryBtn.Content = "Close";
         CancelBtn.Visibility = Visibility.Collapsed;

@@ -93,7 +93,11 @@ public sealed partial class HomePage : Page
         // Signed-out: lead with the topics of the last watched video (recorded on the
         // watch page; signed-in accounts get YouTube's own personalized home above),
         // then fill up with the region's everyday topics.
-        var last = AppSettings.Current.LastTopics.Where(t => t.Length > 1).Take(3).ToList();
+        // Guest-only seed. Signed-in accounts must never get the last-watch topics:
+        // when :ytrec fails this fallback runs for them too, and prepending the topics
+        // made the account home show only the watched topic.
+        var last = Account.IsSignedIn ? new List<string>()
+            : AppSettings.Current.LastTopics.Where(t => t.Length > 1).Take(3).ToList();
         if (last.Count > 0)
         {
             words = last.Concat(words).Distinct().Take(6).ToArray();

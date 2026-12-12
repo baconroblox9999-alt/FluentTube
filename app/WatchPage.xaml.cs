@@ -153,7 +153,9 @@ public sealed partial class WatchPage : Page
             _channelId = info.ChannelId;
             // Seed the signed-out Home with this video's topics. Signed-in accounts get
             // YouTube's own personalized home, so this only matters for guests.
-            var topics = info.Tags.Where(t => t.Length > 1).Take(3).ToList();
+            // Guest-only: never record topics for a signed-in account (see HomePage).
+            var topics = Account.IsSignedIn ? new List<string>()
+                : info.Tags.Where(t => t.Length > 1).Take(3).ToList();
             if (topics.Count == 0 && info.ChannelName.Length > 0) topics.Add(info.ChannelName);
             if (topics.Count > 0) { AppSettings.Current.LastTopics = topics; AppSettings.Save(); }
             UpdateSubscribeButton();

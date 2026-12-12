@@ -790,6 +790,7 @@ pub fn post_comment(post_id: &str, params: &str, text: &str, cookies: &str) -> R
     inner_post("comment/create", extra, cookies, true)
 }
 
+#[allow(dead_code)] // superseded by collect_lockups (the real notification item shape)
 fn collect_notifs(v: &Value, out: &mut Vec<Value>) {
     match v {
         Value::Object(o) => {
@@ -845,11 +846,101 @@ fn collect_notifs(v: &Value, out: &mut Vec<Value>) {
     }
 }
 
-/// Notifications feed (InnerTube browse FEnotifications, signed-in session).
+fn best_source(v: &Value) -> String {
+    let Some(arr) = find_key(v, "sources").and_then(|s| s.as_array()) else {
+        return String::new();
+    };
+    let mut best = "";
+    let mut best_w: i64 = -1;
+    for s in arr {
+        let w = s["width"].as_i64().unwrap_or(0);
+        if let Some(u) = s["url"].as_str() {
+            if best.is_empty() || (w <= 360 && w > best_w) {
+                best = u;
+                best_w = w;
+            }
+        }
+    }
+    if best.is_empty() {
+        if let Some(u) = arr.last().and_then(|s| s["url"].as_str()) {
+            return u.to_string();
+        }
+    }
+    best.to_string()
+}
+
+/// Notifications arrive as lockupViewModel items (same cards as the home grid):
+/// contentId + contentImage sources, title, decorated channel avatar, and metadata
+/// rows [channel] / [views, time].
+fn collect_lockups(v: &Value, out: &mut Vec<Value>) {
+    match v {
+        Value::Object(o) => {
+            if let Some(lv) = o.get("lockupViewModel") {
+                let meta = &lv["metadata"]["lockupMetadataViewModel"];
+                let title = meta["title"]["content"].as_str().unwrap_or("").to_string();
+                let ctype = lv["contentType"].as_str().unwrap_or("").to_string();
+                let content_id = lv["contentId"].as_str().unwrap_or("").to_string();
+                let rows = meta["metadata"]["contentMetadataViewModel"]["metadataRows"]
+                    .as_array()
+                    .cloned()
+                    .unwrap_or_default();
+                let parts = |r: usize| -> Vec<String> {
+                    rows.get(r)
+                        .and_then(|row| row["metadataParts"].as_array())
+                        .map(|ps| {
+                            ps.iter()
+                                .map(|p| p["text"]["content"].as_str().unwrap_or("").to_string())
+                                .filter(|t| !t.is_empty())
+                                .collect()
+                        })
+                        .unwrap_or_default()
+                };
+                let channel = parts(0).into_iter().next().unwrap_or_default();
+                let row1 = parts(1);
+                let time = if row1.len() > 1 {
+                    row1[1..].join(" · ")
+                } else {
+                    row1.into_iter().next().unwrap_or_default()
+                };
+                let video_id = if ctype.contains("VIDEO") { content_id.clone() } else { String::new() };
+                let item = json!({
+                    "id": format!("{content_id}|{title}"),
+                    "text": title,
+                    "time": time,
+                    "channel": channel,
+                    "avatar": best_source(&meta["image"]["decoratedAvatarViewModel"]["avatar"]["avatarViewModel"]["image"]),
+                    "thumb": best_source(&lv["contentImage"]["thumbnailViewModel"]["image"]),
+                    "video_id": video_id,
+                    "channel_id": find_uc(&meta["metadata"]),
+                });
+                if !item["text"].as_str().unwrap_or("").is_empty() {
+                    out.push(item);
+                }
+                return;
+            }
+            for x in o.values() {
+                collect_lockups(x, out);
+            }
+        }
+        Value::Array(a) => {
+            for x in a {
+                collect_lockups(x, out);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Notifications feed (InnerTube browse, signed-in session). The notifications tab
+/// lives under FEwhat_to_watch with tab params; the plain FEnotifications browseId
+/// is rejected with HTTP 400 by the API (verified live).
 pub fn notifications(cookies: &str) -> Result<Value, String> {
-    let v = web_browse(json!({ "browseId": "FEnotifications" }), cookies)?;
+    let v = web_browse(
+        json!({ "browseId": "FEwhat_to_watch", "params": "Eg1ub3RpZmljYXRpb25z8gYECgJKAA==" }),
+        cookies,
+    )?;
     let mut items = Vec::new();
-    collect_notifs(&v, &mut items);
+    collect_lockups(&v, &mut items);
     let mut seen = std::collections::HashSet::new();
     items.retain(|it| seen.insert(it["id"].as_str().unwrap_or("").to_string()));
     Ok(json!({ "items": items }))

@@ -90,11 +90,6 @@
           <ComboBoxItem Content="15 minutes" Tag="15" />
         </ComboBox>
       </tk:SettingsCard>
-      <tk:SettingsCard Header="YouTube notification settings" Description="Choose which notifications YouTube sends you.">
-        <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE713;" /></tk:SettingsCard.HeaderIcon>
-        <Button Content="Open" Click="NotifSettings_Click" />
-      </tk:SettingsCard>
-
       <TextBlock Text="About" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="1,16,0,4" />
       <tk:SettingsExpander x:Name="AboutExpander" Header="FluentTube">
         <tk:SettingsExpander.HeaderIcon><FontIcon Glyph="&#xE946;" /></tk:SettingsExpander.HeaderIcon>

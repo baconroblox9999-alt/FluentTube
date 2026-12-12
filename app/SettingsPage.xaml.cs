@@ -166,7 +166,4 @@ public sealed partial class SettingsPage : Page
         AppSettings.Save();
         MainWindow.Instance?.RestartNotifPolling();
     }
-
-    async void NotifSettings_Click(object s, RoutedEventArgs e) =>
-        await Launcher.LaunchUriAsync(new Uri("https://www.youtube.com/account_notifications"));
 }

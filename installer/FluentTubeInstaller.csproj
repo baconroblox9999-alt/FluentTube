@@ -6,7 +6,7 @@
     <RootNamespace>FluentTubeInstaller</RootNamespace>
     <AssemblyName>FluentTube-Setup</AssemblyName>
     <Product>FluentTube Setup</Product>
-    <Version>0.2.3</Version>
+    <Version>0.2.4</Version>
     <ApplicationIcon>Assets\FluentTube.ico</ApplicationIcon>
     <Platforms>x64</Platforms>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
@@ -30,5 +30,11 @@
          .pri resource file by exe file name. -->
     <EmbeddedResource Include="..\publish-single\FluentTube.exe" Condition="Exists('..\publish-single\FluentTube.exe')" />
     <Content Include="Assets\FluentTube.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="Assets\Logo.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- Embedded so the single distributed Setup.exe carries its logo/icon with it;
+         MainWindow extracts them to temp at startup (loose Assets files would not
+         exist next to a lone downloaded Setup.exe). -->
+    <EmbeddedResource Include="Assets\Logo.png" />
+    <EmbeddedResource Include="Assets\FluentTube.ico" />
   </ItemGroup>
 </Project>
