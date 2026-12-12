@@ -24,8 +24,11 @@ public static class InstallerCore
         Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "FluentTube.lnk");
     static string UninstallKey => @"Software\Microsoft\Windows\CurrentVersion\Uninstall\FluentTube";
 
+    // Full informational version ("0.2.4.2"), not AssemblyVersion.ToString(3)
+    // which would truncate four-part versions to "0.2.4".
     public static string Version =>
-        Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "";
+        Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+        ?? Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "";
 
     // Windows Defender real-time scanning can hold a newly written .exe in AppData
     // briefly, making the next create/copy/move/delete fail with access denied.

@@ -1,3 +1,4 @@
+using System.Reflection;
 using CommunityToolkit.WinUI.Controls;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -28,7 +29,8 @@ public sealed partial class SettingsPage : Page
         // Always shows the version of the running build (from the assembly version),
         // never a hardcoded number that goes stale.
         AboutExpander.Description = Loc.F("Version {0}",
-            System.Reflection.Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "");
+            System.Reflection.Assembly.GetExecutingAssembly().GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>()?.InformationalVersion
+            ?? System.Reflection.Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "");
 
         foreach (var item in QualityBox.Items.Cast<ComboBoxItem>())
             if ((string)item.Tag == s.MaxHeight.ToString()) QualityBox.SelectedItem = item;

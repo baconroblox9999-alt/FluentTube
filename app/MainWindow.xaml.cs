@@ -57,10 +57,14 @@ public sealed partial class MainWindow : Window
             catch (Exception ex) { Log.Write("Onboarding finish: " + ex.Message); }
             Rail.SelectedIndex = 0; // first content load happens only now, with the chosen settings
         };
-        // Every launch starts at the setup screens (with the saved choices pre-selected);
-        // Home and its searches load only after the setup is finished. The previous
-        // FirstRunDone gate skipped setup after the first run, which is not wanted.
-        EnterOnboarding();
+        // Setup screens show only until the user finishes them once (Start sets
+        // FirstRunDone; Settings > Reset clears it and re-enters setup). Later
+        // launches go straight to Home. (Until 0.2.4.1 setup showed on EVERY
+        // launch — including right after installing — because this gate was missing.)
+        if (!AppSettings.Current.FirstRunDone)
+            EnterOnboarding();
+        else
+            Rail.SelectedIndex = 0; // load Home (same kick the onboarding-finish handler does)
     }
 
     public void Navigate(Type page, object? param = null) => ContentFrame.Navigate(page, param);
