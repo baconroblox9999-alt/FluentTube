@@ -6,7 +6,7 @@
     <RootNamespace>FluentTubeInstaller</RootNamespace>
     <AssemblyName>FluentTube-Setup</AssemblyName>
     <Product>FluentTube Setup</Product>
-    <Version>0.2.4</Version>
+    <Version>0.2.4.1</Version>
     <ApplicationIcon>Assets\FluentTube.ico</ApplicationIcon>
     <Platforms>x64</Platforms>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>

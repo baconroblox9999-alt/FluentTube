@@ -94,10 +94,13 @@ public static class InstallerCore
         key.SetValue("InstallLocation", InstallDir);
         key.SetValue("DisplayIcon", InstalledExe);
         // Match the value set Windows Settings lists per-user apps by (compare the
-        // VS Code / BCUninstaller entries): the full standard ARP value set, and an
-        // UninstallString that actually uninstalls when clicked (quiet), instead of
-        // opening a wizard that waits for a second click.
-        key.SetValue("UninstallString", $"\"{UninstallerExe}\" --uninstall --quiet");
+        // VS Code / BCUninstaller entries): the full standard ARP value set.
+        // UninstallString opens the uninstall WINDOW (what Settings and BCU launch
+        // when the user clicks Uninstall); only QuietUninstallString — used by
+        // tools doing a silent removal — runs headless. (0.2.3/0.2.4 pointed
+        // UninstallString at --quiet too, so clicking Uninstall in Settings
+        // appeared to do nothing: no window ever showed.)
+        key.SetValue("UninstallString", $"\"{UninstallerExe}\" --uninstall");
         key.SetValue("QuietUninstallString", $"\"{UninstallerExe}\" --uninstall --quiet");
         key.SetValue("EstimatedSize", (int)Math.Min(estimatedKb, int.MaxValue));
         key.SetValue("InstallDate", DateTime.Now.ToString("yyyyMMdd"));
