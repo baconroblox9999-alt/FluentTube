@@ -6,10 +6,16 @@
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto" />
       <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
       <RowDefinition Height="*" />
     </Grid.RowDefinitions>
 
-    <Grid Padding="32,24,32,0" ColumnSpacing="24">
+    <!-- Channel banner (shares the rounded-corner image treatment, no ImageBrush) -->
+    <Grid x:Name="BannerGrid" Margin="32,16,32,0" Height="170" CornerRadius="8" Visibility="Collapsed">
+      <Image x:Name="BannerImg" Stretch="UniformToFill" />
+    </Grid>
+
+    <Grid Grid.Row="1" Padding="32,24,32,0" ColumnSpacing="24">
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="Auto" />
         <ColumnDefinition Width="*" />
@@ -26,21 +32,26 @@
       </StackPanel>
     </Grid>
 
-    <SelectorBar x:Name="Tabs" Grid.Row="1" Margin="28,0" SelectionChanged="Tabs_SelectionChanged">
+    <SelectorBar x:Name="Tabs" Grid.Row="2" Margin="28,0" SelectionChanged="Tabs_SelectionChanged">
       <SelectorBarItem Text="Videos" IsSelected="True" />
       <SelectorBarItem Text="Playlists" />
       <SelectorBarItem Text="About" />
       <SelectorBarItem Text="Posts" />
     </SelectorBar>
 
-    <Grid Grid.Row="2">
+    <Grid Grid.Row="3">
       <local:FeedGrid x:Name="VideosFeed" />
       <local:FeedGrid x:Name="PlaylistsFeed" Visibility="Collapsed" />
       <ScrollViewer x:Name="AboutPane" Visibility="Collapsed">
         <TextBlock x:Name="AboutText" Margin="32,16" TextWrapping="Wrap" IsTextSelectionEnabled="True" MaxWidth="800" HorizontalAlignment="Left" />
       </ScrollViewer>
-      <TextBlock x:Name="PostsPane" Visibility="Collapsed" Margin="32,16" TextWrapping="Wrap" Opacity="0.7"
-                 Text="Channel posts are not supported by the YouTube library yet. They will be added in a later update." />
+      <ScrollViewer x:Name="PostsPane" Visibility="Collapsed">
+        <StackPanel Margin="32,8,32,24" Spacing="12">
+          <Button x:Name="CreatePostBtn" Content="Create post" Click="CreatePost_Click" HorizontalAlignment="Left" Visibility="Collapsed" />
+          <StackPanel x:Name="PostsList" Spacing="12" />
+          <Button x:Name="PostsMoreBtn" Content="Load more" Click="PostsMore_Click" HorizontalAlignment="Left" Visibility="Collapsed" />
+        </StackPanel>
+      </ScrollViewer>
     </Grid>
   </Grid>
 </Page>

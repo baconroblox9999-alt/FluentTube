@@ -40,9 +40,14 @@ public sealed class CommentItem
 }
 
 public sealed record FeedResult(ulong Handle, List<FeedItem> Items, bool Done);
-public sealed record ChannelData(string Id, string Name, string Meta, string AvatarUrl, string Description, FeedResult Feed);
+public sealed record ChannelData(string Id, string Name, string Meta, string AvatarUrl, string Description, FeedResult Feed, string BannerUrl = "");
 public sealed record VideoInfo(string Title, string Description, string ChannelName, string ChannelId, string Stats,
-    FeedResult Related, ulong CommentsHandle, List<CommentItem> FirstComments, ulong Likes);
+    FeedResult Related, ulong CommentsHandle, List<CommentItem> FirstComments, ulong Likes, List<string> Tags);
+public sealed record PostItem(string PostId, string Author, string AvatarUrl, string Time, string Text,
+    string ImageUrl, string VideoId, ulong LikeCount, bool Liked, string CommentParams, ulong CommentCount,
+    List<(string Text, ulong Pct)> Poll, string PollTotal);
+public sealed record NotifItem(string Id, string Text, string Time, string Channel, string AvatarUrl,
+    string ThumbUrl, string VideoId, string ChannelId);
 public sealed record PlayerInfo(string? VideoUrl, string? AudioUrl, string? MuxedUrl,
     string Title, string Description, string Channel, int Height);
 public sealed record Segment(double Start, double End, string Category);
@@ -74,6 +79,12 @@ public static class YtCore
     [DllImport(Dll)] static extern IntPtr yt_channel([MarshalAs(UnmanagedType.LPUTF8Str)] string id);
     [DllImport(Dll)] static extern IntPtr yt_channel_playlists([MarshalAs(UnmanagedType.LPUTF8Str)] string id);
     [DllImport(Dll)] static extern IntPtr yt_channel_about([MarshalAs(UnmanagedType.LPUTF8Str)] string id);
+    [DllImport(Dll)] static extern IntPtr yt_channel_posts([MarshalAs(UnmanagedType.LPUTF8Str)] string id, [MarshalAs(UnmanagedType.LPUTF8Str)] string cookies);
+    [DllImport(Dll)] static extern IntPtr yt_channel_posts_more([MarshalAs(UnmanagedType.LPUTF8Str)] string cont, [MarshalAs(UnmanagedType.LPUTF8Str)] string cookies);
+    [DllImport(Dll)] static extern IntPtr yt_notifications([MarshalAs(UnmanagedType.LPUTF8Str)] string cookies);
+    [DllImport(Dll)] static extern IntPtr yt_account_channel([MarshalAs(UnmanagedType.LPUTF8Str)] string cookies);
+    [DllImport(Dll)] static extern IntPtr yt_create_post_text([MarshalAs(UnmanagedType.LPUTF8Str)] string text, [MarshalAs(UnmanagedType.LPUTF8Str)] string cookies);
+    [DllImport(Dll)] static extern IntPtr yt_post_comment([MarshalAs(UnmanagedType.LPUTF8Str)] string postId, [MarshalAs(UnmanagedType.LPUTF8Str)] string parms, [MarshalAs(UnmanagedType.LPUTF8Str)] string text, [MarshalAs(UnmanagedType.LPUTF8Str)] string cookies);
 
     // Every gated call waits for this before touching the DLL, so the first feed still uses
     // the configured storage dir / language / country even though the window is shown first.
@@ -198,7 +209,7 @@ public static class YtCore
         if (Str(d, "publish_date_txt") is { Length: > 0 } date) stats.Add(date);
         var related = new FeedResult(U64(d, "recommended_handle"), ParseItems(Get(d, "recommended_items")), Bool(d, "recommended_done"));
         return new VideoInfo(Str(d, "name"), Str(d, "description"), Str(ch, "name"), Str(ch, "id"),
-            string.Join(" \u00B7 ", stats), related, U64(d, "comments_handle"), ParseComments(Get(d, "comments_items")), U64(d, "like_count"));
+            string.Join(" \u00B7 ", stats), related, U64(d, "comments_handle"), ParseComments(Get(d, "comments_items")), U64(d, "like_count"), ParseTags(Get(d, "tags")));
     }
 
     public static async Task<(List<CommentItem> Items, bool Done)> CommentsMoreAsync(ulong handle)
@@ -222,7 +233,7 @@ public static class YtCore
         if (subscribers > 0) meta.Add(Loc.F("{0} subscribers", Short(subscribers)));
         if (U64(m, "video_count") is > 0 and var v) meta.Add(Loc.F("{0} videos", Short(v)));
         return new ChannelData(id, Str(m, "name"), string.Join(" \u00B7 ", meta), Thumb(m, "avatar"),
-            Str(m, "description"), ParseFeed(Get(d, "feed")));
+            Str(m, "description"), ParseFeed(Get(d, "feed")), Thumb(m, "banner"));
     }
 
     public static async Task<FeedResult> ChannelPlaylistsAsync(string id) =>
@@ -235,6 +246,72 @@ public static class YtCore
         if (U64(d, "view_count") is > 0 and var v) text += (text.Length > 0 ? "\n\n" : "") + Views(v);
         return text;
     }
+
+    // ---- community posts, notifications, own channel ---------------------------------------
+
+    public static async Task<(List<PostItem> Items, string? Continuation)> ChannelPostsAsync(string id)
+    {
+        var d = await Call(() => yt_channel_posts(id, Account.CookiesArg)).ConfigureAwait(false);
+        return ParsePosts(d);
+    }
+
+    public static async Task<(List<PostItem> Items, string? Continuation)> ChannelPostsMoreAsync(string cont)
+    {
+        var d = await Call(() => yt_channel_posts_more(cont, Account.CookiesArg)).ConfigureAwait(false);
+        return ParsePosts(d);
+    }
+
+    static (List<PostItem>, string?) ParsePosts(JsonElement d)
+    {
+        var list = new List<PostItem>();
+        var arr = Get(d, "items");
+        if (arr.ValueKind == JsonValueKind.Array)
+            foreach (var p in arr.EnumerateArray())
+            {
+                var poll = new List<(string, ulong)>();
+                var pc = Get(p, "poll_choices");
+                if (pc.ValueKind == JsonValueKind.Array)
+                    foreach (var c in pc.EnumerateArray()) poll.Add((Str(c, "text"), U64(c, "pct")));
+                list.Add(new PostItem(Str(p, "post_id"), Str(p, "author"), Str(p, "avatar"), Str(p, "time"),
+                    Str(p, "text"), Str(p, "image"), Str(p, "video_id"), U64(p, "like_count"), Bool(p, "liked"),
+                    Str(p, "comment_params"), U64(p, "comment_count"), poll, Str(p, "poll_total")));
+            }
+        var cont = Get(d, "continuation") is { ValueKind: JsonValueKind.String } cs ? cs.GetString() : null;
+        return (list, cont);
+    }
+
+    public static async Task<List<NotifItem>> NotificationsAsync()
+    {
+        var d = await Call(() => yt_notifications(Account.CookiesArg)).ConfigureAwait(false);
+        var list = new List<NotifItem>();
+        var arr = Get(d, "items");
+        if (arr.ValueKind == JsonValueKind.Array)
+            foreach (var n in arr.EnumerateArray())
+                list.Add(new NotifItem(Str(n, "id"), Str(n, "text"), Str(n, "time"), Str(n, "channel"),
+                    Str(n, "avatar"), Str(n, "thumb"), Str(n, "video_id"), Str(n, "channel_id")));
+        return list;
+    }
+
+    /// <summary>The signed-in account's channel id (cached in settings). Empty when none or on failure.</summary>
+    public static async Task<string> AccountChannelAsync()
+    {
+        if (AppSettings.Current.OwnChannelId.Length > 0) return AppSettings.Current.OwnChannelId;
+        if (!Account.IsSignedIn) return "";
+        try
+        {
+            var d = await Call(() => yt_account_channel(Account.CookiesArg)).ConfigureAwait(false);
+            var id = Str(d, "channel_id");
+            if (id.Length > 0) { AppSettings.Current.OwnChannelId = id; AppSettings.Save(); }
+            return id;
+        }
+        catch (Exception ex) { Log.Write("Account channel: " + ex.Message); return ""; }
+    }
+
+    public static async Task CreatePostTextAsync(string text) =>
+        await Call(() => yt_create_post_text(text, Account.CookiesArg)).ConfigureAwait(false);
+
+    public static async Task PostCommentAsync(string postId, string parms, string text) =>
+        await Call(() => yt_post_comment(postId, parms, text, Account.CookiesArg)).ConfigureAwait(false);
 
     // ---- player stream URLs (Rust path, kept for later) --------------------------------------
     public static async Task<PlayerInfo> PlayerAsync(string id, uint maxHeight)
@@ -331,6 +408,17 @@ public static class YtCore
         }
         return list;
     }
+
+    static List<string> ParseTags(JsonElement arr)
+    {
+        var list = new List<string>();
+        if (arr.ValueKind != JsonValueKind.Array) return list;
+        foreach (var t in arr.EnumerateArray())
+            if (t.ValueKind == JsonValueKind.String && t.GetString() is { Length: > 0 } s) list.Add(s);
+        return list;
+    }
+
+    public static string ShortCount(ulong n) => Short(n);
 
     static List<CommentItem> ParseComments(JsonElement arr)
     {

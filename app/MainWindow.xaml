@@ -43,20 +43,22 @@
           </StackPanel>
           <Button.Flyout>
             <MenuFlyout x:Name="CreateFlyout">
-              <MenuFlyoutItem Text="Upload video (sign in required)" Icon="Upload" IsEnabled="False" />
-              <MenuFlyoutItem Text="Go live (sign in required)" Icon="Video" IsEnabled="False" />
-              <MenuFlyoutItem Text="Create post (sign in required)" Icon="Message" IsEnabled="False" />
+              <MenuFlyoutItem Text="Create post" Icon="Message" Click="CreatePost_Click" />
             </MenuFlyout>
           </Button.Flyout>
         </Button>
 
         <Button x:Name="BellBtn" Width="40" Height="32" Padding="0">
-          <FontIcon Glyph="&#xEA8F;" FontSize="16" />
+          <Grid>
+            <FontIcon Glyph="&#xEA8F;" FontSize="16" />
+            <InfoBadge x:Name="BellBadge" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-4,-4,0" Visibility="Collapsed" />
+          </Grid>
           <Button.Flyout>
             <Flyout x:Name="BellFlyout">
               <StackPanel Width="320" Spacing="6" Padding="4">
                 <TextBlock Text="Notifications" FontWeight="SemiBold" />
-                <TextBlock Text="No notifications yet. New videos from your subscriptions will show up here." TextWrapping="Wrap" Opacity="0.7" />
+                <TextBlock x:Name="BellSummary" Text="No notifications yet. New videos from your subscriptions will show up here." TextWrapping="Wrap" Opacity="0.7" />
+                <Button Content="View all notifications" Click="ViewAllNotifications_Click" HorizontalAlignment="Stretch" Margin="0,4,0,0" />
               </StackPanel>
             </Flyout>
           </Button.Flyout>

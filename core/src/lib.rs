@@ -456,6 +456,9 @@ pub fn account_action(action: &str, target: &str, cookies_path: &str) -> Result<
         "like" => ("like/like", json!({ "target": { "videoId": target } })),
         "dislike" => ("like/dislike", json!({ "target": { "videoId": target } })),
         "removelike" => ("like/removelike", json!({ "target": { "videoId": target } })),
+        "post_like" => ("like/like", json!({ "target": { "backstagePostId": target } })),
+        "post_dislike" => ("like/dislike", json!({ "target": { "backstagePostId": target } })),
+        "post_removelike" => ("like/removelike", json!({ "target": { "backstagePostId": target } })),
         other => return Err(format!("unknown action: {other}")),
     };
 
@@ -512,6 +515,344 @@ pub fn account_action(action: &str, target: &str, cookies_path: &str) -> Result<
         }
         Ok::<Value, String>(json!({ "ok": true }))
     })
+}
+
+/// Shared InnerTube POST (WEB client). With `authed`, sends the SAPISIDHASH headers
+/// built from a Netscape cookies.txt, like account_action does.
+fn inner_post(endpoint: &str, extra: Value, cookies_path: &str, authed: bool) -> Result<Value, String> {
+    let mut body = json!({ "context": { "client": {
+        "clientName": "WEB", "clientVersion": WEB_CLIENT_VERSION, "hl": "en", "gl": "US" } } });
+    if let (Some(obj), Some(more)) = (body.as_object_mut(), extra.as_object()) {
+        for (k, v) in more {
+            obj.insert(k.clone(), v.clone());
+        }
+    }
+    let url = format!("https://www.youtube.com/youtubei/v1/{endpoint}?prettyPrint=false");
+    let origin = "https://www.youtube.com";
+    let (cookie_header, auth) = if authed {
+        let triples = read_cookie_triples(cookies_path)?;
+        let yt: Vec<&(String, String, String)> =
+            triples.iter().filter(|t| t.0.contains("youtube.com")).collect();
+        let find = |name: &str| yt.iter().find(|t| t.1 == name).map(|t| t.2.clone());
+        let sapisid = find("SAPISID")
+            .or_else(|| find("__Secure-3PAPISID"))
+            .ok_or("login cookie SAPISID not found, sign in again")?;
+        let ts = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_err(|e| e.to_string())?
+            .as_secs();
+        let mut a = format!("SAPISIDHASH {}", sapisid_hash(ts, &sapisid, origin));
+        if let Some(v) = find("__Secure-1PAPISID") {
+            a.push_str(&format!(" SAPISID1PHASH {}", sapisid_hash(ts, &v, origin)));
+        }
+        if let Some(v) = find("__Secure-3PAPISID") {
+            a.push_str(&format!(" SAPISID3PHASH {}", sapisid_hash(ts, &v, origin)));
+        }
+        let ck = yt.iter().map(|t| format!("{}={}", t.1, t.2)).collect::<Vec<_>>().join("; ");
+        (ck, a)
+    } else {
+        (String::new(), String::new())
+    };
+
+    rt().block_on(async move {
+        let mut req = reqwest::Client::new()
+            .post(url)
+            .header("Content-Type", "application/json")
+            .header("Origin", origin)
+            .header("X-Origin", origin)
+            .header("X-Goog-AuthUser", "0")
+            .header("X-Youtube-Client-Name", "1")
+            .header("X-Youtube-Client-Version", WEB_CLIENT_VERSION)
+            .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
+        if authed {
+            req = req.header("Cookie", cookie_header).header("Authorization", auth);
+        }
+        let resp = req.body(body.to_string()).send().await.map_err(|e| e.to_string())?;
+        let status = resp.status();
+        let text = resp.text().await.map_err(|e| e.to_string())?;
+        if !status.is_success() {
+            let short: String = text.chars().take(300).collect();
+            return Err(format!("HTTP {}: {}", status.as_u16(), short));
+        }
+        let v: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
+        if let Some(msg) = v["error"]["message"].as_str() {
+            return Err(msg.to_string());
+        }
+        Ok::<Value, String>(v)
+    })
+}
+
+/// Browse with the WEB client. Uses the signed-in session when a cookies file is
+/// given and exists (so like states are real), and falls back to anonymous.
+fn web_browse(extra: Value, cookies_path: &str) -> Result<Value, String> {
+    let authed = !cookies_path.is_empty() && std::path::Path::new(cookies_path).exists();
+    match inner_post("browse", extra.clone(), cookies_path, authed) {
+        Ok(v) => Ok(v),
+        Err(e) if authed => {
+            let _ = e;
+            inner_post("browse", extra, cookies_path, false)
+        }
+        Err(e) => Err(e),
+    }
+}
+
+fn last_thumb(v: &Value) -> String {
+    let arr = v.get("thumbnails").and_then(|t| t.as_array()).or_else(|| v.as_array());
+    arr.and_then(|a| a.last())
+        .and_then(|t| t.get("url"))
+        .and_then(|u| u.as_str())
+        .unwrap_or("")
+        .to_string()
+}
+
+fn find_key<'a>(v: &'a Value, key: &str) -> Option<&'a Value> {
+    match v {
+        Value::Object(o) => {
+            if let Some(x) = o.get(key) {
+                return Some(x);
+            }
+            o.values().find_map(|x| find_key(x, key))
+        }
+        Value::Array(a) => a.iter().find_map(|x| find_key(x, key)),
+        _ => None,
+    }
+}
+
+fn find_string(v: &Value, key: &str) -> String {
+    find_key(v, key).and_then(|x| x.as_str()).unwrap_or("").to_string()
+}
+
+fn find_uc(v: &Value) -> String {
+    match v {
+        Value::Object(o) => {
+            if let Some(Value::String(s)) = o.get("browseId") {
+                if s.starts_with("UC") {
+                    return s.clone();
+                }
+            }
+            o.values().find_map(|x| {
+                let r = find_uc(x);
+                if r.is_empty() { None } else { Some(r) }
+            }).unwrap_or_default()
+        }
+        Value::Array(a) => a.iter().find_map(|x| {
+            let r = find_uc(x);
+            if r.is_empty() { None } else { Some(r) }
+        }).unwrap_or_default(),
+        _ => String::new(),
+    }
+}
+
+fn parse_count_str(s: &str) -> u64 {
+    let digits: String = s.chars().filter(|c| c.is_ascii_digit()).collect();
+    digits.parse().unwrap_or(0)
+}
+
+/// Text of one rich-text field without duplicating simpleText + runs (authorText has both).
+fn runs_only(v: &Value) -> String {
+    if let Some(runs) = v.get("runs").and_then(|r| r.as_array()) {
+        return runs.iter().map(|r| flatten_text(r)).collect::<Vec<_>>().join("");
+    }
+    if let Some(s) = v.get("simpleText").and_then(|s| s.as_str()) {
+        return s.to_string();
+    }
+    flatten_text(v)
+}
+
+fn parse_post(r: &Value) -> Value {
+    let att = &r["backstageAttachment"];
+    let mut image = String::new();
+    if let Some(img) = find_key(att, "backstageImageRenderer") {
+        image = last_thumb(&img["image"]);
+    }
+    if image.is_empty() {
+        if let Some(t) = find_key(att, "thumbnails") {
+            image = last_thumb(t);
+        }
+    }
+    let mut poll_choices: Vec<Value> = Vec::new();
+    let mut poll_total = String::new();
+    if let Some(poll) = find_key(att, "backstagePollRenderer") {
+        poll_total = flatten_text(&poll["totalVotes"]);
+        if let Some(choices) = poll["choices"].as_array() {
+            for c in choices {
+                let pct = c
+                    .as_object()
+                    .and_then(|o| {
+                        o.iter()
+                            .find(|(k, _)| k.contains("ercent"))
+                            .and_then(|(_, v)| v.as_u64().or_else(|| v.as_f64().map(|f| f as u64)))
+                    })
+                    .unwrap_or(0);
+                poll_choices.push(json!({ "text": runs_only(&c["text"]), "pct": pct }));
+            }
+        }
+    }
+    let buttons = &r["actionButtons"];
+    let comment_params = find_key(buttons, "showEngagementPanelEndpoint")
+        .and_then(|e| e.get("params"))
+        .and_then(|p| p.as_str())
+        .unwrap_or("")
+        .to_string();
+    let reply_label = find_key(buttons, "replyButton")
+        .map(|b| flatten_text(b))
+        .unwrap_or_default();
+    json!({
+        "post_id": r["postId"],
+        "author": runs_only(&r["authorText"]),
+        "avatar": last_thumb(&r["authorThumbnail"]),
+        "time": runs_only(&r["publishedTimeText"]),
+        "text": flatten_text(&r["contentText"]),
+        "image": image,
+        "video_id": find_string(att, "videoId"),
+        "poll_choices": poll_choices,
+        "poll_total": poll_total,
+        "like_count": parse_count_str(&flatten_text(&r["voteCount"])),
+        "liked": r["voteStatus"] == "LIKE",
+        "comment_params": comment_params,
+        "comment_count": parse_count_str(&reply_label),
+    })
+}
+
+fn collect_posts(v: &Value, out: &mut Vec<Value>) {
+    match v {
+        Value::Object(o) => {
+            if let Some(p) = o.get("backstagePostRenderer") {
+                out.push(parse_post(p));
+            }
+            for x in o.values() {
+                collect_posts(x, out);
+            }
+        }
+        Value::Array(a) => {
+            for x in a {
+                collect_posts(x, out);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn posts_page(v: &Value) -> Value {
+    let mut items = Vec::new();
+    collect_posts(v, &mut items);
+    let cont = find_key(v, "continuationEndpoint")
+        .and_then(|e| e.get("token"))
+        .and_then(|t| t.as_str())
+        .map(|s| json!(s))
+        .unwrap_or(Value::Null);
+    json!({ "items": items, "continuation": cont })
+}
+
+/// Community posts of a channel (InnerTube browse, Posts tab params).
+/// `cookies` may be empty (anonymous read; like states then stay default).
+pub fn channel_posts(id: &str, cookies: &str) -> Result<Value, String> {
+    let v = web_browse(
+        json!({ "browseId": id, "params": "EgVwb3N0c_IGBAoCSgA%3D" }),
+        cookies,
+    )?;
+    Ok(posts_page(&v))
+}
+
+pub fn channel_posts_more(cont: &str, cookies: &str) -> Result<Value, String> {
+    let v = web_browse(json!({ "continuation": cont }), cookies)?;
+    Ok(posts_page(&v))
+}
+
+/// The signed-in account's own channel id (first UC browseId in accountMenu).
+pub fn account_channel(cookies: &str) -> Result<Value, String> {
+    let v = inner_post("account/accountMenu", json!({}), cookies, true)?;
+    let id = find_uc(&v);
+    if id.is_empty() {
+        return Err("no channel found for this account".into());
+    }
+    Ok(json!({ "channel_id": id }))
+}
+
+/// Create a text community post on the signed-in account's channel.
+pub fn create_post_text(text: &str, cookies: &str) -> Result<Value, String> {
+    inner_post(
+        "post/create_post",
+        json!({ "contentText": { "runs": [{ "text": text }] } }),
+        cookies,
+        true,
+    )
+}
+
+/// Comment on a community post. `params` is the engagement-panel params extracted
+/// from the post renderer when available.
+pub fn post_comment(post_id: &str, params: &str, text: &str, cookies: &str) -> Result<Value, String> {
+    let extra = if params.is_empty() {
+        json!({ "commentText": text, "target": { "backstagePostId": post_id } })
+    } else {
+        json!({ "commentText": text, "params": params, "target": { "backstagePostId": post_id } })
+    };
+    inner_post("comment/create", extra, cookies, true)
+}
+
+fn collect_notifs(v: &Value, out: &mut Vec<Value>) {
+    match v {
+        Value::Object(o) => {
+            let is_notif = o.contains_key("notificationText")
+                || o.contains_key("notificationId")
+                || (o.contains_key("text") && (o.contains_key("timeDescription") || o.contains_key("publishedTimeText")));
+            if is_notif {
+                let pick = |keys: &[&str]| -> String {
+                    for k in keys {
+                        if let Some(x) = o.get(*k) {
+                            let t = flatten_text(x);
+                            if !t.is_empty() {
+                                return t;
+                            }
+                        }
+                    }
+                    String::new()
+                };
+                let text = pick(&["notificationText", "text", "mainText", "rhsText"]);
+                let time = pick(&["timeDescription", "publishedTimeText"]);
+                let avatar = last_thumb(&o["avatar"]).to_string();
+                let mut thumb = last_thumb(&o["thumbnail"]);
+                if thumb.is_empty() {
+                    if let Some(t) = find_key(v, "thumbnails") {
+                        thumb = last_thumb(t);
+                    }
+                }
+                let item = json!({
+                    "id": format!("{text}|{time}"),
+                    "text": text,
+                    "time": time,
+                    "channel": pick(&["channelName", "authorText", "headerText"]),
+                    "avatar": avatar,
+                    "thumb": thumb,
+                    "video_id": find_string(v, "videoId"),
+                    "channel_id": find_uc(v),
+                });
+                if !item["text"].as_str().unwrap_or("").is_empty() {
+                    out.push(item);
+                    return;
+                }
+            }
+            for x in o.values() {
+                collect_notifs(x, out);
+            }
+        }
+        Value::Array(a) => {
+            for x in a {
+                collect_notifs(x, out);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Notifications feed (InnerTube browse FEnotifications, signed-in session).
+pub fn notifications(cookies: &str) -> Result<Value, String> {
+    let v = web_browse(json!({ "browseId": "FEnotifications" }), cookies)?;
+    let mut items = Vec::new();
+    collect_notifs(&v, &mut items);
+    let mut seen = std::collections::HashSet::new();
+    items.retain(|it| seen.insert(it["id"].as_str().unwrap_or("").to_string()));
+    Ok(json!({ "items": items }))
 }
 
 /// Return YouTube Dislike: {likes, dislikes, ...} for a video id.
@@ -627,6 +968,7 @@ pub fn video_info(id: &str) -> Result<Value, String> {
         "view_count": d["view_count"],
         "like_count": d["like_count"],
         "publish_date_txt": d["publish_date_txt"],
+        "tags": d["tags"],
         "recommended_handle": rec_handle,
         "recommended_items": rec_items,
         "recommended_done": rec_done,
@@ -862,4 +1204,44 @@ pub unsafe extern "C" fn yt_account_action(action: *const c_char, target: *const
 #[no_mangle]
 pub unsafe extern "C" fn yt_video_info_ytdlp(id: *const c_char, cookies: *const c_char) -> *mut c_char {
     guard(|| video_info_ytdlp(&arg(id)?, &arg(cookies)?))
+}
+
+/// Community posts of a channel. `cookies` may be empty (anonymous read).
+#[no_mangle]
+pub unsafe extern "C" fn yt_channel_posts(id: *const c_char, cookies: *const c_char) -> *mut c_char {
+    guard(|| channel_posts(&arg(id)?, &arg(cookies)?))
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn yt_channel_posts_more(cont: *const c_char, cookies: *const c_char) -> *mut c_char {
+    guard(|| channel_posts_more(&arg(cont)?, &arg(cookies)?))
+}
+
+/// Notifications feed for the signed-in account (cookies.txt path required).
+#[no_mangle]
+pub unsafe extern "C" fn yt_notifications(cookies: *const c_char) -> *mut c_char {
+    guard(|| notifications(&arg(cookies)?))
+}
+
+/// The signed-in account's own channel id.
+#[no_mangle]
+pub unsafe extern "C" fn yt_account_channel(cookies: *const c_char) -> *mut c_char {
+    guard(|| account_channel(&arg(cookies)?))
+}
+
+/// Create a text community post (`cookies` = cookies.txt path).
+#[no_mangle]
+pub unsafe extern "C" fn yt_create_post_text(text: *const c_char, cookies: *const c_char) -> *mut c_char {
+    guard(|| create_post_text(&arg(text)?, &arg(cookies)?))
+}
+
+/// Comment on a community post. `params` may be empty.
+#[no_mangle]
+pub unsafe extern "C" fn yt_post_comment(
+    post_id: *const c_char,
+    params: *const c_char,
+    text: *const c_char,
+    cookies: *const c_char,
+) -> *mut c_char {
+    guard(|| post_comment(&arg(post_id)?, &arg(params)?, &arg(text)?, &arg(cookies)?))
 }

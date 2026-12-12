@@ -41,7 +41,7 @@ public sealed class MpvPlayer : IDisposable
     readonly DispatcherQueue _ui;
     readonly BlockingCollection<Action> _queue = new();
     IntPtr _ctx;
-    volatile bool _running, _stop, _paused, _atEnd;
+    volatile bool _running, _stop, _paused, _atEnd, _idle;
     bool _disposed;
     string? _page;
     double _position, _duration;
@@ -61,6 +61,7 @@ public sealed class MpvPlayer : IDisposable
     public double Duration => Volatile.Read(ref _duration);
     public bool Paused => _paused;
     public bool AtEnd => _atEnd;
+    public bool IdleActive => _idle;
 
     // ---- window (UI thread) ----------------------------------------------------------------
 
@@ -79,6 +80,20 @@ public sealed class MpvPlayer : IDisposable
         Cmd("loadfile", pageUrl, "replace");
         SetProp("pause", "no");
     });
+
+    /// <summary>Play direct stream URLs (fallback when the page/yt-dlp hook fails). Audio is optional.</summary>
+    public void PlayDirect(string videoUrl, string? audioUrl, double startAt)
+    {
+        Enqueue(() =>
+        {
+            Volatile.Write(ref _position, 0);
+            Volatile.Write(ref _duration, 0);
+            _atEnd = false;
+            Cmd("loadfile", videoUrl, "replace", "-1", "start=" + startAt.ToString("F1", CultureInfo.InvariantCulture));
+            if (!string.IsNullOrEmpty(audioUrl)) Cmd("audio-add", audioUrl, "select");
+            SetProp("pause", "no");
+        });
+    }
 
     /// <summary>Reload the same video at another resolution cap, keeping the position.</summary>
     public void ChangeQuality(int maxHeight) => Enqueue(() =>
@@ -172,6 +187,7 @@ public sealed class MpvPlayer : IDisposable
         Volatile.Write(ref _duration, GetD("duration"));
         _paused = GetS("pause") == "yes";
         _atEnd = GetS("eof-reached") == "yes";
+        _idle = GetS("idle-active") == "yes";
     }
 
     void Enqueue(Action work)

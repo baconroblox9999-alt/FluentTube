@@ -93,9 +93,23 @@ public static class InstallerCore
         key.SetValue("Publisher", "FluentTube");
         key.SetValue("InstallLocation", InstallDir);
         key.SetValue("DisplayIcon", InstalledExe);
-        key.SetValue("UninstallString", $"\"{UninstallerExe}\" --uninstall");
+        // Match the value set Windows Settings lists per-user apps by (compare the
+        // VS Code / BCUninstaller entries): the full standard ARP value set, and an
+        // UninstallString that actually uninstalls when clicked (quiet), instead of
+        // opening a wizard that waits for a second click.
+        key.SetValue("UninstallString", $"\"{UninstallerExe}\" --uninstall --quiet");
         key.SetValue("QuietUninstallString", $"\"{UninstallerExe}\" --uninstall --quiet");
         key.SetValue("EstimatedSize", (int)Math.Min(estimatedKb, int.MaxValue));
+        key.SetValue("InstallDate", DateTime.Now.ToString("yyyyMMdd"));
+        key.SetValue("URLInfoAbout", "https://github.com/baconroblox9999-alt/FluentTube");
+        key.SetValue("HelpLink", "https://github.com/baconroblox9999-alt/FluentTube");
+        var parts = Version.Split('.');
+        int major = parts.Length > 0 && int.TryParse(parts[0], out var mj) ? mj : 0;
+        int minor = parts.Length > 1 && int.TryParse(parts[1], out var mn) ? mn : 0;
+        key.SetValue("VersionMajor", major);
+        key.SetValue("VersionMinor", minor);
+        key.SetValue("MajorVersion", major);
+        key.SetValue("MinorVersion", minor);
         key.SetValue("NoModify", 1);
         key.SetValue("NoRepair", 1);
     }

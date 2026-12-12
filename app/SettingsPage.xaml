@@ -69,6 +69,32 @@
         </tk:SettingsExpander.Items>
       </tk:SettingsExpander>
 
+      <TextBlock Text="Notifications" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="1,16,0,4" />
+      <tk:SettingsCard Header="Windows toast notifications" Description="Show a Windows toast when new notifications arrive.">
+        <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE7E7;" /></tk:SettingsCard.HeaderIcon>
+        <ToggleSwitch x:Name="NotifToastSwitch" Toggled="NotifToast_Toggled" />
+      </tk:SettingsCard>
+      <tk:SettingsCard Header="Badge on the bell" Description="How unread notifications are marked on the bell icon.">
+        <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xEA8F;" /></tk:SettingsCard.HeaderIcon>
+        <ComboBox x:Name="NotifBadgeBox" Width="140" SelectionChanged="NotifBadge_Changed">
+          <ComboBoxItem Content="Number" Tag="number" />
+          <ComboBoxItem Content="Dot" Tag="dot" />
+          <ComboBoxItem Content="Off" Tag="off" />
+        </ComboBox>
+      </tk:SettingsCard>
+      <tk:SettingsCard Header="Check interval" Description="How often the app checks for new notifications while it is running.">
+        <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE823;" /></tk:SettingsCard.HeaderIcon>
+        <ComboBox x:Name="NotifPollBox" Width="160" SelectionChanged="NotifPoll_Changed">
+          <ComboBoxItem Content="1 minute" Tag="1" />
+          <ComboBoxItem Content="5 minutes" Tag="5" />
+          <ComboBoxItem Content="15 minutes" Tag="15" />
+        </ComboBox>
+      </tk:SettingsCard>
+      <tk:SettingsCard Header="YouTube notification settings" Description="Choose which notifications YouTube sends you.">
+        <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE713;" /></tk:SettingsCard.HeaderIcon>
+        <Button Content="Open" Click="NotifSettings_Click" />
+      </tk:SettingsCard>
+
       <TextBlock Text="About" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="1,16,0,4" />
       <tk:SettingsExpander x:Name="AboutExpander" Header="FluentTube">
         <tk:SettingsExpander.HeaderIcon><FontIcon Glyph="&#xE946;" /></tk:SettingsExpander.HeaderIcon>

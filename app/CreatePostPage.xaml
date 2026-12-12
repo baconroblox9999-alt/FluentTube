@@ -1,0 +1,35 @@
+<Page x:Class="YtClient.CreatePostPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Loaded="Page_Loaded">
+  <ScrollViewer>
+    <StackPanel Margin="32,24,32,24" Spacing="12" MaxWidth="720" HorizontalAlignment="Left">
+      <TextBlock Text="Create a post" Style="{StaticResource TitleTextBlockStyle}" />
+      <TextBlock x:Name="ChannelHint" Text="(required YouTube Channel to create post)" Foreground="{ThemeResource SystemAttentionBackgroundSolidBrush}" TextWrapping="Wrap" Visibility="Collapsed" />
+
+      <ComboBox x:Name="ModeBox" SelectionChanged="ModeBox_SelectionChanged">
+        <ComboBoxItem Content="Text" IsSelected="True" />
+        <ComboBoxItem Content="Image" />
+        <ComboBoxItem Content="Video" />
+        <ComboBoxItem Content="Poll" />
+      </ComboBox>
+
+      <TextBox x:Name="PostText" PlaceholderText="Write something…" AcceptsReturn="True" TextWrapping="Wrap"
+               MinHeight="110" TextChanged="PostText_TextChanged" />
+
+      <StackPanel x:Name="PollOptions" Spacing="8" Visibility="Collapsed">
+        <TextBox x:Name="Option1" PlaceholderText="Option 1" />
+        <TextBox x:Name="Option2" PlaceholderText="Option 2" />
+      </StackPanel>
+
+      <Button x:Name="AddMediaBtn" Content="Add an image" HorizontalAlignment="Left" Click="AddMedia_Click" Visibility="Collapsed" />
+      <Grid x:Name="MediaPreviewGrid" Height="220" CornerRadius="8" Visibility="Collapsed">
+        <Image x:Name="MediaPreview" Stretch="UniformToFill" />
+      </Grid>
+
+      <TextBlock x:Name="Msg" TextWrapping="Wrap" Opacity="0.85" />
+      <Button x:Name="PostBtn" Content="Post" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Left"
+              Click="Post_Click" IsEnabled="False" Padding="20,6" />
+    </StackPanel>
+  </ScrollViewer>
+</Page>

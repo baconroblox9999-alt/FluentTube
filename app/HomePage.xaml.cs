@@ -90,6 +90,15 @@ public sealed partial class HomePage : Page
         Feed.MoreProvider = LoadMoreRegionAsync;
 
         var words = Topics.TryGetValue(language, out var list) ? list : Topics["en"];
+        // Signed-out: lead with the topics of the last watched video (recorded on the
+        // watch page; signed-in accounts get YouTube's own personalized home above),
+        // then fill up with the region's everyday topics.
+        var last = AppSettings.Current.LastTopics.Where(t => t.Length > 1).Take(3).ToList();
+        if (last.Count > 0)
+        {
+            words = last.Concat(words).Distinct().Take(6).ToArray();
+            Log.Write($"Home: leading with last-watch topics [{string.Join(", ", last)}]");
+        }
         Log.Write($"Home: searching {words.Length} topics (lang={language})");
         var results = await Task.WhenAll(words.Select(TrySearchAsync));
         Log.Write($"Home: topic searches done ok={results.Count(r => r != null)}");

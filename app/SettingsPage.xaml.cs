@@ -1,6 +1,7 @@
 using CommunityToolkit.WinUI.Controls;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Windows.System;
 
 namespace YtClient;
 
@@ -22,7 +23,7 @@ public sealed partial class SettingsPage : Page
     {
         InitializeComponent();
         var s = AppSettings.Current;
-        foreach (var cb in new[] { QualityBox, SeekBox, ThemeBox }) Loc.TranslateComboItems(cb);
+        foreach (var cb in new[] { QualityBox, SeekBox, ThemeBox, NotifBadgeBox, NotifPollBox }) Loc.TranslateComboItems(cb);
         Loaded += (_, _) => Loc.Apply(this);
         // Always shows the version of the running build (from the assembly version),
         // never a hardcoded number that goes stale.
@@ -41,6 +42,11 @@ public sealed partial class SettingsPage : Page
         CountryBox.SelectedItem = Lang.Countries.FirstOrDefault(c => c.Code == s.Country) ?? Lang.Countries[0];
         HwSwitch.IsOn = s.Hwdec;
         SbSwitch.IsOn = s.SbEnabled;
+        NotifToastSwitch.IsOn = s.NotifToast;
+        foreach (var item in NotifBadgeBox.Items.Cast<ComboBoxItem>())
+            if ((string)item.Tag == s.NotifBadge) NotifBadgeBox.SelectedItem = item;
+        foreach (var item in NotifPollBox.Items.Cast<ComboBoxItem>())
+            if ((string)item.Tag == s.NotifPollMinutes.ToString()) NotifPollBox.SelectedItem = item;
 
         foreach (var (key, label) in Cats)
         {
@@ -137,4 +143,30 @@ public sealed partial class SettingsPage : Page
         if (sw.IsOn) list.Add(key);
         AppSettings.Save();
     }
+
+    void NotifToast_Toggled(object s, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        AppSettings.Current.NotifToast = NotifToastSwitch.IsOn;
+        AppSettings.Save();
+    }
+
+    void NotifBadge_Changed(object s, SelectionChangedEventArgs e)
+    {
+        if (_loading || NotifBadgeBox.SelectedItem is not ComboBoxItem { Tag: string t }) return;
+        AppSettings.Current.NotifBadge = t;
+        AppSettings.Save();
+        MainWindow.Instance?.RefreshBellBadge();
+    }
+
+    void NotifPoll_Changed(object s, SelectionChangedEventArgs e)
+    {
+        if (_loading || NotifPollBox.SelectedItem is not ComboBoxItem { Tag: string t }) return;
+        AppSettings.Current.NotifPollMinutes = int.Parse(t);
+        AppSettings.Save();
+        MainWindow.Instance?.RestartNotifPolling();
+    }
+
+    async void NotifSettings_Click(object s, RoutedEventArgs e) =>
+        await Launcher.LaunchUriAsync(new Uri("https://www.youtube.com/account_notifications"));
 }

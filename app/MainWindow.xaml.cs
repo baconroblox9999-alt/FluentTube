@@ -316,6 +316,8 @@ public sealed partial class MainWindow : Window
         ProfilePic.DisplayName = signedIn ? s.AccountName : "";
         ProfilePic.ProfilePicture = signedIn && Uri.TryCreate(s.AccountAvatarUrl, UriKind.Absolute, out var avatar)
             ? new BitmapImage(avatar) : null;
+        RefreshBellBadge();
+        RestartNotifPolling();
     }
 
     void Settings_Click(object s, RoutedEventArgs e)
@@ -328,4 +330,101 @@ public sealed partial class MainWindow : Window
 
     // TODO: replace with your repo's issues page.
     async void Feedback_Click(object s, RoutedEventArgs e) => await Launcher.LaunchUriAsync(new Uri("https://github.com/"));
+
+    void CreatePost_Click(object s, RoutedEventArgs e) => Navigate(typeof(CreatePostPage));
+
+    void ViewAllNotifications_Click(object s, RoutedEventArgs e) => Navigate(typeof(NotificationsPage));
+
+    // ---- Notifications: bell badge, polling, Windows toasts -----------------------------------
+
+    Microsoft.UI.Dispatching.DispatcherQueueTimer? _notifTimer;
+    bool _polling;
+    static volatile bool _toastRegistered;
+
+    /// <summary>Refresh the bell badge from settings (style: number / dot / off).</summary>
+    public void RefreshBellBadge()
+    {
+        var s = AppSettings.Current;
+        bool signedIn = Account.IsSignedIn;
+        if (!signedIn)
+        {
+            BellBadge.Visibility = Visibility.Collapsed;
+            BellSummary.Text = Loc.T("Sign in to see your notifications");
+            return;
+        }
+        if (s.NotifBadge == "off" || s.NotifUnread <= 0)
+        {
+            BellBadge.Visibility = Visibility.Collapsed;
+            return;
+        }
+        // Value 0 renders as a dot in WinUI's InfoBadge.
+        BellBadge.Value = s.NotifBadge == "number" ? Math.Min(s.NotifUnread, 99) : 0;
+        BellBadge.Visibility = Visibility.Visible;
+    }
+
+    public void RestartNotifPolling()
+    {
+        _notifTimer?.Stop();
+        _notifTimer = null;
+        if (!Account.IsSignedIn) return;
+        _notifTimer = DispatcherQueue.CreateTimer();
+        _notifTimer.Interval = TimeSpan.FromMinutes(Math.Max(1, AppSettings.Current.NotifPollMinutes));
+        _notifTimer.IsRepeating = true;
+        _notifTimer.Tick += (_, _) => _ = PollNotificationsAsync();
+        _notifTimer.Start();
+        _ = PollNotificationsAsync();
+    }
+
+    async Task PollNotificationsAsync()
+    {
+        if (_polling || !Account.IsSignedIn) return;
+        _polling = true;
+        try
+        {
+            var items = await YtCore.NotificationsAsync().ConfigureAwait(true);
+            if (items.Count == 0) return;
+            var s = AppSettings.Current;
+            var newest = items[0].Id;
+            if (s.NotifLastSeen.Length == 0)
+            {
+                // First poll after sign-in: everything currently there counts as unread.
+                s.NotifLastSeen = newest;
+                if (s.NotifUnread == 0) s.NotifUnread = Math.Min(items.Count, 99);
+            }
+            else if (newest != s.NotifLastSeen)
+            {
+                int idx = items.FindIndex(i => i.Id == s.NotifLastSeen);
+                int added = idx > 0 ? idx : 1;
+                s.NotifUnread = Math.Min(99, s.NotifUnread + added);
+                s.NotifLastSeen = newest;
+                BellSummary.Text = items[0].Text;
+                if (s.NotifToast) ShowToast("FluentTube", items[0].Text);
+                Log.Write($"Notifications: {added} new");
+            }
+            AppSettings.Save();
+            RefreshBellBadge();
+            // Catch up on the own-channel id for Create post while we are signed in.
+            _ = YtCore.AccountChannelAsync();
+        }
+        catch (Exception ex) { Log.Write("Notifications poll: " + ex.Message); }
+        finally { _polling = false; }
+    }
+
+    void ShowToast(string title, string body)
+    {
+        try
+        {
+            if (!_toastRegistered)
+            {
+                _toastRegistered = true;
+                Microsoft.Windows.AppNotifications.AppNotificationManager.Default.Register();
+            }
+            var notif = new Microsoft.Windows.AppNotifications.Builder.AppNotificationBuilder()
+                .AddText(title)
+                .AddText(body)
+                .BuildNotification();
+            Microsoft.Windows.AppNotifications.AppNotificationManager.Default.Show(notif);
+        }
+        catch (Exception ex) { Log.Write("Toast: " + ex.Message); }
+    }
 }

@@ -1,0 +1,33 @@
+<Page x:Class="YtClient.NotificationsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Loaded="Page_Loaded">
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+    </Grid.RowDefinitions>
+
+    <Grid Padding="32,16,32,8">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="Auto" />
+      </Grid.ColumnDefinitions>
+      <TextBlock Text="Notifications" Style="{StaticResource TitleTextBlockStyle}" VerticalAlignment="Center" />
+      <Button Grid.Column="1" Width="40" Height="32" Padding="0" Click="Gear_Click"
+              ToolTipService.ToolTip="Notification settings">
+        <FontIcon Glyph="&#xE713;" FontSize="15" />
+      </Button>
+    </Grid>
+
+    <ScrollViewer Grid.Row="1">
+      <StackPanel Margin="32,8,32,24" Spacing="4" MaxWidth="860" HorizontalAlignment="Left">
+        <TextBlock x:Name="EmptyText" Text="No notifications yet. New videos from your subscriptions will show up here."
+                   TextWrapping="Wrap" Opacity="0.7" Visibility="Collapsed" />
+        <Button x:Name="SignInBtn" Content="Sign in" Click="SignIn_Click" Visibility="Collapsed"
+                Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Left" />
+        <StackPanel x:Name="List" Spacing="2" />
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</Page>

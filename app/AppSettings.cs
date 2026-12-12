@@ -20,6 +20,13 @@ public sealed class AppSettings
     public bool SbEnabled { get; set; } = true;
     public List<string> SbCategories { get; set; } =
         new() { "sponsor", "selfpromo", "interaction", "intro", "outro", "preview" };
+    public string OwnChannelId { get; set; } = ""; // filled in after sign-in (Create post / own Posts tab)
+    public List<string> LastTopics { get; set; } = new(); // topics of the last watched video, seeds the signed-out Home
+    public string NotifBadge { get; set; } = "number"; // number | dot | off
+    public bool NotifToast { get; set; } = true;
+    public int NotifPollMinutes { get; set; } = 5;
+    public int NotifUnread { get; set; }
+    public string NotifLastSeen { get; set; } = ""; // signature of the newest notification already accounted for
 
     public static string Dir { get; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FluentTube");

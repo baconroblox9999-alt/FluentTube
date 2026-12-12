@@ -26,7 +26,11 @@ public sealed partial class WatchPage : Page
     DateTime _toastUntil, _loadStart;
     ulong _recHandle, _comHandle, _likeCount, _dislikeCount;
     bool _recDone = true, _comDone = true, _recLoading, _comLoading, _liked, _disliked;
-    string _channelId = "", _videoId = "";
+    string _channelId = "", _videoId = "", _pageUrl = "";
+    int _loadRetries;
+    bool _directTried, _retrying, _loadFailed;
+    double _lastPos;
+    DateTime _lastAdvance = DateTime.UtcNow;
 
     public WatchPage()
     {
@@ -111,9 +115,14 @@ public sealed partial class WatchPage : Page
             StatusText.Text = Loc.T("Loading via yt-dlp...");
             _loadingVideo = true;
             _loadStart = DateTime.UtcNow;
+            _pageUrl = $"https://www.youtube.com/watch?v={item.Id}";
+            _loadRetries = 0;
+            _directTried = _loadFailed = false;
+            _lastPos = 0;
+            _lastAdvance = DateTime.UtcNow;
             LoadingRing.IsActive = true;
             _mpv.SetVisible(false);
-            _mpv.PlayPage($"https://www.youtube.com/watch?v={item.Id}");
+            _mpv.PlayPage(_pageUrl);
         }
         else StatusText.Text = "";
 
@@ -142,6 +151,11 @@ public sealed partial class WatchPage : Page
             if (info.Title.Length > 0) TitleText.Text = info.Title;
             if (info.ChannelName.Length > 0) ChannelText.Text = info.ChannelName;
             _channelId = info.ChannelId;
+            // Seed the signed-out Home with this video's topics. Signed-in accounts get
+            // YouTube's own personalized home, so this only matters for guests.
+            var topics = info.Tags.Where(t => t.Length > 1).Take(3).ToList();
+            if (topics.Count == 0 && info.ChannelName.Length > 0) topics.Add(info.ChannelName);
+            if (topics.Count > 0) { AppSettings.Current.LastTopics = topics; AppSettings.Save(); }
             UpdateSubscribeButton();
             _likeCount = info.Likes;
             UpdateReactionUi();
@@ -393,16 +407,34 @@ public sealed partial class WatchPage : Page
         if (_loadingVideo)
         {
             double waited = (DateTime.UtcNow - _loadStart).TotalSeconds;
-            bool timeout = waited > 45;
             // The first 0.7 s are ignored: the position of the previous video may still be reported.
-            if ((pos > 0.1 && waited > 0.7) || timeout)
+            if (pos > 0.1 && waited > 0.7)
             {
                 _loadingVideo = false;
+                _loadRetries = 0;
+                _loadFailed = false;
                 LoadingRing.IsActive = false;
                 _mpv.SetVisible(true);
-                if (StatusText.Text == Loc.T("Loading via yt-dlp...")) StatusText.Text = "";
-                if (timeout && pos <= 0.1)
-                    StatusText.Text = Loc.T("Video is taking too long to start. Check mpv.log in %LOCALAPPDATA%\\FluentTube.");
+                StatusText.Text = "";
+            }
+            else if (!_retrying && waited > 12 && _mpv.IdleActive)
+            {
+                // mpv went idle without a stream: the page load failed, retry instead of waiting.
+                _ = RetryLoadAsync();
+            }
+            else if (!_retrying && waited > 45)
+            {
+                _ = RetryLoadAsync();
+            }
+        }
+        else if (!_loadFailed && dur > 0 && !_mpv.Paused && !_mpv.AtEnd)
+        {
+            // Stall watchdog: the position stopped advancing while playback should run.
+            if (Math.Abs(pos - _lastPos) > 0.05) { _lastPos = pos; _lastAdvance = DateTime.UtcNow; }
+            else if ((DateTime.UtcNow - _lastAdvance).TotalSeconds > 10 && !_retrying)
+            {
+                _lastAdvance = DateTime.UtcNow;
+                _ = RetryLoadAsync(atPos: pos);
             }
         }
 
@@ -423,13 +455,78 @@ public sealed partial class WatchPage : Page
         if (DateTime.UtcNow > _toastUntil) Toast.Text = "";
     }
 
+    // Playback failed (mpv idle / timed out / stalled mid-video): retry the page load
+    // twice, then fall back to direct stream URLs from the Rust core, keeping position.
+    async Task RetryLoadAsync(double atPos = 0)
+    {
+        if (_retrying || _mpv == null) return;
+        _retrying = true;
+        var id = _videoId;
+        void Fail()
+        {
+            _loadingVideo = false;
+            _loadFailed = true;
+            LoadingRing.IsActive = false;
+            StatusText.Text = Loc.T("Couldn't load this video. Press play to try again, or check mpv.log in %LOCALAPPDATA%\\FluentTube.");
+            Log.Write($"Player: giving up on {id} after retries");
+        }
+        try
+        {
+            if (atPos <= 0 && _loadRetries < 2 && !_directTried)
+            {
+                _loadRetries++;
+                Log.Write($"Player: retry {_loadRetries} for {id} (page load)");
+                StatusText.Text = Loc.T("Retrying...");
+                LoadingRing.IsActive = true;
+                _loadingVideo = true;
+                _loadStart = DateTime.UtcNow;
+                _mpv.PlayPage(_pageUrl);
+                return;
+            }
+            if (_directTried && atPos <= 0) { Fail(); return; }
+            Log.Write($"Player: direct stream fallback for {id} at {atPos:0}s");
+            StatusText.Text = Loc.T("Retrying...");
+            LoadingRing.IsActive = true;
+            var info = await YtCore.PlayerAsync(id, (uint)AppSettings.Current.MaxHeight);
+            if (id != _videoId || _mpv == null) return; // user moved to another video
+            _directTried = true;
+            _loadingVideo = true;
+            _loadStart = DateTime.UtcNow;
+            if (info.MuxedUrl != null) _mpv.PlayDirect(info.MuxedUrl, null, atPos);
+            else if (info.VideoUrl != null) _mpv.PlayDirect(info.VideoUrl, info.AudioUrl, atPos);
+            else Fail();
+        }
+        catch (Exception ex)
+        {
+            Log.Write("Player retry: " + ex.Message);
+            Fail();
+        }
+        finally { _retrying = false; }
+    }
+
     static string Fmt(double s)
     {
         var t = TimeSpan.FromSeconds(Math.Max(s, 0));
         return t.TotalHours >= 1 ? $"{(int)t.TotalHours}:{t.Minutes:00}:{t.Seconds:00}" : $"{t.Minutes}:{t.Seconds:00}";
     }
 
-    void PlayBtn_Click(object s, RoutedEventArgs e) => _mpv?.TogglePause();
+    void PlayBtn_Click(object s, RoutedEventArgs e)
+    {
+        if (_loadFailed && _mpv != null)
+        {
+            // Manual restart of the whole retry ladder after a total failure.
+            _loadFailed = false;
+            _directTried = false;
+            _loadRetries = 0;
+            _loadingVideo = true;
+            _loadStart = DateTime.UtcNow;
+            LoadingRing.IsActive = true;
+            StatusText.Text = Loc.T("Loading via yt-dlp...");
+            _mpv.PlayPage(_pageUrl);
+            return;
+        }
+        _mpv?.TogglePause();
+    }
     void RepeatBtn_Click(object s, RoutedEventArgs e) => _mpv?.SetLoop(RepeatBtn.IsChecked == true);
     void SeekBar_ValueChanged(object s, RangeBaseValueChangedEventArgs e) { if (!_updating) _mpv?.Seek(e.NewValue); }
 
